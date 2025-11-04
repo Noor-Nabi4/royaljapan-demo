@@ -19,20 +19,35 @@ function TopPage() {
     localStorage.setItem("userID", id);
   }, [id]);
   const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  
   useEffect(() => {
     getUserData(id);
   }, []);
 
   const getUserData = (id) => {
+    setLoading(true);
+    setError(null);
     let config = {
       method: "get",
       url: `${baseurl}/api/user-products/${id}`,
     };
     axios(config)
       .then(async (response) => {
-        setProducts(response.data.products);
+        setProducts(response.data.products || []);
+        setLoading(false);
       })
-      .catch((err) => {});
+      .catch((err) => {
+        setLoading(false);
+        if (err.response) {
+          setError(`サーバーエラー: ${err.response.status} - ${err.response.statusText}`);
+        } else if (err.request) {
+          setError("APIサーバーに接続できません。API URLを確認してください。");
+        } else {
+          setError(`エラーが発生しました: ${err.message}`);
+        }
+      });
   };
 
   return (

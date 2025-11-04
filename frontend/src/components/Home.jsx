@@ -6,14 +6,45 @@ const baseurl = process.env.NEXT_PUBLIC_API_BASE_URL;
 function Home({ userid, username, products, coupons, sellCount, profit }) {
   // const navigate = useNavigate()
   const router = useRouter();
+  const [priceErrors, setPriceErrors] = useState({});
+  
   const handleUpdate = (price_id) => {
     var userData = JSON.parse(localStorage.getItem("userData")) || null;
     var token = userData.token;
     let updatedata = document.getElementById(`price-${price_id}`).value;
+    
+    // Remove commas and whitespace
+    const cleanedValue = updatedata.replace(/,/g, '').trim();
+    
+    // Validate: must be a number and > 0
+    const numValue = parseFloat(cleanedValue);
+    
+    if (isNaN(cleanedValue) || cleanedValue === '' || isNaN(numValue)) {
+      setPriceErrors(prev => ({
+        ...prev,
+        [price_id]: '有効な数値を入力してください'
+      }));
+      return;
+    }
+    
+    if (numValue <= 0) {
+      setPriceErrors(prev => ({
+        ...prev,
+        [price_id]: '0より大きい値を入力してください'
+      }));
+      return;
+    }
+    
+    // Clear error for this input
+    setPriceErrors(prev => {
+      const newErrors = { ...prev };
+      delete newErrors[price_id];
+      return newErrors;
+    });
 
     let data = JSON.stringify({
       price_id: price_id,
-      updatedata: updatedata,
+      updatedata: numValue,
     });
     let config = {
       method: "post",
@@ -25,8 +56,17 @@ function Home({ userid, username, products, coupons, sellCount, profit }) {
       data: data,
     };
     axios(config)
-      .then(async (response) => {})
-      .catch((err) => {});
+      .then(async (response) => {
+        window.location.reload();
+      })
+      .catch((err) => {
+        if (err.response && err.response.status === 400) {
+          setPriceErrors(prev => ({
+            ...prev,
+            [price_id]: err.response.data.error || '無効な値です'
+          }));
+        }
+      });
   };
 
   const handleResetCoupon = () => {
@@ -93,16 +133,33 @@ function Home({ userid, username, products, coupons, sellCount, profit }) {
                   defaultValue={parseInt(item.price_sell)
                     .toLocaleString("en-US")
                     .toString()}
+                  onChange={() => {
+                    // Clear error when user starts typing
+                    if (priceErrors[item.id]) {
+                      setPriceErrors(prev => {
+                        const newErrors = { ...prev };
+                        delete newErrors[item.id];
+                        return newErrors;
+                      });
+                    }
+                  }}
                 />
               </div>
               <div className="product-card-item-unit">円</div>
               <div className="product-card-change">変更可</div>
             </div>
-            <p style={{ color: "red", marginTop: "-25px", textAlign: "right" }}>
-              数値を変更するときは、カンマを入れずに
-              <br />
-              入力して「更新」ボタンを押してください。
-            </p>
+            {priceErrors[item.id] && (
+              <p style={{ color: "red", marginTop: "-25px", textAlign: "right", fontSize: "14px" }}>
+                {priceErrors[item.id]}
+              </p>
+            )}
+            {!priceErrors[item.id] && (
+              <p style={{ color: "red", marginTop: "-25px", textAlign: "right" }}>
+                数値を変更するときは、カンマを入れずに
+                <br />
+                入力して「更新」ボタンを押してください。
+              </p>
+            )}
             <div className="product-card-items">
               <div className="product-card-item-name">仕入れ価格</div>
               <div className="product-card-item-balance">

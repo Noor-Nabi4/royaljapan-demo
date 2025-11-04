@@ -24,22 +24,34 @@ function TopPage() {
     id
   ])
   const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  
   useEffect(()=>{
     getUserData(id)
   },[])
 
   const getUserData = (id)=>{
+    setLoading(true);
+    setError(null);
     let config = {
       method: 'get',
       url: `${baseurl}/api/user-products/${id}`,
     };
     axios(config)
         .then(async (response) => {
-
-          setProducts(response.data.products)
+          setProducts(response.data.products || []);
+          setLoading(false);
         })
         .catch((err)=>{
-
+          setLoading(false);
+          if (err.response) {
+            setError(`サーバーエラー: ${err.response.status} - ${err.response.statusText}`);
+          } else if (err.request) {
+            setError("APIサーバーに接続できません。API URLを確認してください。");
+          } else {
+            setError(`エラーが発生しました: ${err.message}`);
+          }
         })
   }
 
@@ -96,7 +108,48 @@ function TopPage() {
               全ての商品
             </div>
             <div className="contain">
-              {products.map((item, index)=>(
+              {loading && (
+                <div style={{ textAlign: "center", padding: "40px", fontSize: "18px" }}>
+                  <div style={{ marginBottom: "10px" }}>読み込み中...</div>
+                  <div style={{ 
+                    border: "4px solid #f3f3f3",
+                    borderTop: "4px solid #3498db",
+                    borderRadius: "50%",
+                    width: "40px",
+                    height: "40px",
+                    animation: "spin 1s linear infinite",
+                    margin: "0 auto"
+                  }}></div>
+                  <style jsx>{`
+                    @keyframes spin {
+                      0% { transform: rotate(0deg); }
+                      100% { transform: rotate(360deg); }
+                    }
+                  `}</style>
+                </div>
+              )}
+              {error && (
+                <div style={{ 
+                  textAlign: "center", 
+                  padding: "40px",
+                  backgroundColor: "#fee",
+                  border: "2px solid #fcc",
+                  borderRadius: "8px",
+                  margin: "20px",
+                  color: "#c33"
+                }}>
+                  <div style={{ fontSize: "18px", fontWeight: "bold", marginBottom: "10px" }}>
+                    エラーが発生しました
+                  </div>
+                  <div>{error}</div>
+                </div>
+              )}
+              {!loading && !error && products.length === 0 && (
+                <div style={{ textAlign: "center", padding: "40px", fontSize: "18px", color: "#666" }}>
+                  商品が見つかりませんでした。
+                </div>
+              )}
+              {!loading && !error && products.map((item, index)=>(
                   <div className="list-item" key={index}>
                     <div className="list-item-thumb">
                       <img src={item.image} alt=""/>

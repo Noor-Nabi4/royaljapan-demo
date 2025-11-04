@@ -14,6 +14,7 @@ from django.core.mail import EmailMultiAlternatives
 import simplejson as json
 from email.mime.image import MIMEImage
 from django.conf import settings
+import django
 stripe.api_key = "sk_test_2510"
 
 # from django.db import connection
@@ -233,15 +234,44 @@ class UpdatePriceView(APIView):
     def post(self, request):
         user = request.user
         id = request.data['price_id']
+        updatedata = request.data['updatedata']
+        
+        # Server-side validation: must be a number and > 0
+        try:
+            price_value = float(updatedata)
+        except (ValueError, TypeError):
+            status_code = status.HTTP_400_BAD_REQUEST
+            response = {
+                'status code': status_code,
+                'error': '有効な数値を入力してください'
+            }
+            return Response(response, status=status_code)
+        
+        if price_value <= 0:
+            status_code = status.HTTP_400_BAD_REQUEST
+            response = {
+                'status code': status_code,
+                'error': '0より大きい値を入力してください'
+            }
+            return Response(response, status=status_code)
+        
         procut = Product.objects.filter(Q(seller = user) & Q(id = id)).first()
+        
+        if not procut:
+            status_code = status.HTTP_404_NOT_FOUND
+            response = {
+                'status code': status_code,
+                'error': '商品が見つかりません'
+            }
+            return Response(response, status=status_code)
         
         price = stripe.Price.create(
             product=procut.product_id,
-            unit_amount=request.data['updatedata'],
+            unit_amount=int(price_value),
             currency="JPY",
         )
         procut.price_id = price.id
-        procut.price_sell = request.data['updatedata']
+        procut.price_sell = int(price_value)
         procut.save()
         status_code = status.HTTP_200_OK
         response = {
@@ -583,3 +613,15 @@ def random_with_N_digits(n):
     range_start = 10**(n-1)
     range_end = (10**n)-1
     return str(randint(range_start, range_end))
+
+class HealthzView(APIView):
+    permission_classes = (AllowAny,)
+    
+    def get(self, request):
+        # Get app version from Django version or environment variable
+        app_version = os.environ.get('APP_VERSION', django.get_version())
+        response = {
+            'status': 'ok',
+            'version': app_version
+        }
+        return Response(response, status=status.HTTP_200_OK)
